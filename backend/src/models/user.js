@@ -52,6 +52,7 @@ userSchema.methods.comparePassword = async function(candidatePassword) {
 };
 
 // Generate member ID before saving
+// Generate member ID before saving
 userSchema.pre("save", async function(next) {
     if (this.isNew && this.role === "member") {
         const count = await this.constructor.countDocuments();
@@ -60,4 +61,6 @@ userSchema.pre("save", async function(next) {
     next();
 });
 
-export default mongoose.model("User", userSchema);
+const User = mongoose.models.User || mongoose.model("User", userSchema);
+
+export default User;

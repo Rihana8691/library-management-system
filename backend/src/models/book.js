@@ -1,68 +1,27 @@
-import mongoose from "mongoose";
+import mongoose from 'mongoose';
 
 const bookSchema = new mongoose.Schema({
-    isbn: { type: String, required: true, unique: true },
-    title: { type: String, required: true, index: true },
-    authors: [{
-        name: { type: String, required: true },
-        role: { type: String, enum: ["author", "editor", "translator"], default: "author" }
-    }],
-    publisher: {
-        name: String,
-        publicationDate: Date
-    },
-    description: String,
-    categories: [String],
-    tags: [String],
-    details: {
-        pages: Number,
-        language: { type: String, default: "English" },
-        format: { type: String, enum: ["hardcover", "paperback", "ebook"], default: "paperback" },
-        edition: String,
-        series: String
-    },
-    coverImage: {
-        url: { type: String, default: "default-book-cover.jpg" },
-        thumbnail: String
-    },
-    copies: [{
-        copyId: { type: String, required: true },
-        barcode: { type: String, unique: true, sparse: true },
-        location: {
-            shelf: String,
-            section: String,
-            floor: Number
-        },
-        status: {
-            type: String,
-            enum: ["available", "borrowed", "reserved", "maintenance", "lost", "damaged"],
-            default: "available"
-        },
-        condition: {
-            type: String,
-            enum: ["new", "like new", "good", "fair", "poor"],
-            default: "good"
-        },
-        acquisition: {
-            date: { type: Date, default: Date.now },
-            price: Number,
-            donation: { type: Boolean, default: false }
-        }
-    }],
-    statistics: {
-        totalCopies: { type: Number, default: 0 },
-        availableCopies: { type: Number, default: 0 },
-        timesBorrowed: { type: Number, default: 0 },
-        timesReserved: { type: Number, default: 0 },
-        averageRating: { type: Number, default: 0 },
-        totalReviews: { type: Number, default: 0 }
-    }
+    title: { type: String, required: true, trim: true },
+    author: { type: String, required: true, trim: true },
+    isbn: { type: String, unique: true, sparse: true },
+    category: { type: String, required: true },
+    publisher: String,
+    publicationYear: Number,
+    totalCopies: { type: Number, required: true, default: 1 },
+    availableCopies: { type: Number, required: true, default: 1 },
+    description: { type: String, maxlength: 2000 },
+    coverImage: { type: String, default: 'default-book.jpg' },
+    location: { type: String, default: 'Main Shelf' },
+    isActive: { type: Boolean, default: true }
 }, { timestamps: true });
 
-bookSchema.pre("save", function(next) {
-    this.statistics.totalCopies = this.copies.length;
-    this.statistics.availableCopies = this.copies.filter(c => c.status === "available").length;
+// Update available copies when total copies change
+bookSchema.pre('save', function(next) {
+    if (this.isModified('totalCopies')) {
+        const borrowed = this.totalCopies - this.availableCopies;
+        this.availableCopies = this.totalCopies - borrowed;
+    }
     next();
 });
 
-export default mongoose.model("Book", bookSchema);
+export default mongoose.model('Book', bookSchema);

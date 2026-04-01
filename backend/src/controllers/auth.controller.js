@@ -1,14 +1,31 @@
-import AuthService from "../services/auth.service.js";
-import { AUTH_MESSAGES } from "../constants/messages.js";
+import AuthService from '../services/auth.service.js';
+import User from '../models/User.js';
 
 class AuthController {
     async register(req, res, next) {
         try {
-            const result = await AuthService.register(req.body);
+            const { email, phone, ...userData } = req.body;
+            
+            // Check if user exists
+            const existingUser = await User.findOne({ email });
+            if (existingUser) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Email already exists'
+                });
+            }
+            
+            // Create user
+            const user = await AuthService.register({
+                ...userData,
+                email,
+                profile: { phone, ...userData.profile }
+            });
+            
             res.status(201).json({
                 success: true,
-                message: AUTH_MESSAGES.REGISTER_SUCCESS,
-                data: result
+                message: 'Registration successful',
+                data: { user }
             });
         } catch (error) {
             next(error);
@@ -21,7 +38,7 @@ class AuthController {
             const result = await AuthService.login(email, password, res);
             res.status(200).json({
                 success: true,
-                message: AUTH_MESSAGES.LOGIN_SUCCESS,
+                message: 'Login successful',
                 data: result
             });
         } catch (error) {
@@ -31,10 +48,10 @@ class AuthController {
 
     async logout(req, res, next) {
         try {
-            res.clearCookie("token");
+            res.clearCookie('token');
             res.status(200).json({
                 success: true,
-                message: AUTH_MESSAGES.LOGOUT_SUCCESS
+                message: 'Logout successful'
             });
         } catch (error) {
             next(error);
@@ -58,7 +75,7 @@ class AuthController {
             await AuthService.changePassword(req.user._id, currentPassword, newPassword);
             res.status(200).json({
                 success: true,
-                message: "Password changed successfully"
+                message: 'Password changed successfully'
             });
         } catch (error) {
             next(error);
@@ -70,7 +87,7 @@ class AuthController {
             const user = await AuthService.updateProfile(req.user._id, req.body);
             res.status(200).json({
                 success: true,
-                message: "Profile updated successfully",
+                message: 'Profile updated successfully',
                 data: { user }
             });
         } catch (error) {

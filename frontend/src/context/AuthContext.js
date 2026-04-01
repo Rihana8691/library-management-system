@@ -1,5 +1,5 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
-import { authService } from '../services/auth.service';
+import api from '../services/api';
 
 const AuthContext = createContext();
 
@@ -12,6 +12,7 @@ export const AuthProvider = ({ children }) => {
     useEffect(() => {
         const token = localStorage.getItem('token');
         if (token) {
+            api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
             loadUser();
         } else {
             setLoading(false);
@@ -20,10 +21,12 @@ export const AuthProvider = ({ children }) => {
 
     const loadUser = async () => {
         try {
-            const response = await authService.getMe();
-            setUser(response.data.user);
+            const response = await api.get('/api/auth/me');
+            setUser(response.data.data.user);
         } catch (error) {
+            console.error('Error loading user:', error);
             localStorage.removeItem('token');
+            delete api.defaults.headers.common['Authorization'];
         } finally {
             setLoading(false);
         }
@@ -31,37 +34,31 @@ export const AuthProvider = ({ children }) => {
 
     const login = async (email, password) => {
         try {
-            const response = await authService.login(email, password);
-            if (response.success) {
-                localStorage.setItem('token', response.data.token);
-                setUser(response.data.user);
-                return { success: true };
+            const response = await api.post('/api/auth/login', { email, password });
+            if (response.data.success) {
+                const { token, user } = response.data.data;
+                localStorage.setItem('token', token);
+                api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+                setUser(user);
+                return { success: true, user };
             }
-            return { success: false, message: response.message };
+            return { success: false, message: response.data.message };
         } catch (error) {
-            return { success: false, message: error.response?.data?.message || 'Login failed' };
-        }
-    };
-
-    const register = async (userData) => {
-        try {
-            const response = await authService.register(userData);
-            if (response.success) {
-                return { success: true };
-            }
-            return { success: false, message: response.message };
-        } catch (error) {
-            return { success: false, message: error.response?.data?.message || 'Registration failed' };
+            return { 
+                success: false, 
+                message: error.response?.data?.message || 'Login failed' 
+            };
         }
     };
 
     const logout = () => {
         localStorage.removeItem('token');
+        delete api.defaults.headers.common['Authorization'];
         setUser(null);
     };
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+        <AuthContext.Provider value={{ user, loading, login, logout }}>
             {children}
         </AuthContext.Provider>
     );
